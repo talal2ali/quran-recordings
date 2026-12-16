@@ -19,3 +19,4 @@ button.on{background:#1f5c4d;color:#fff;border-color:#1f5c4d}button:disabled{opa
 .ev{background:#fff;border:1px solid #ddd8ca;border-radius:12px;padding:12px 14px;margin:10px 0}.ev .q{font-size:21px}.ev input{width:100%;min-height:46px;margin-top:8px;border:1px solid #b9b39f;border-radius:8px;padding:6px 10px}
 .two button{flex:1 1 40%;min-height:54px}.three button{flex:1;padding:6px 4px}.ev .row{margin-top:8px}dl{margin:4px 0 14px}dt{font-weight:700}dd{margin:0 0 8px;color:#47504b}#how h2{margin-top:6px}
 .link{border:0;background:none;text-decoration:underline;display:block;margin:6px auto;color:#47504b}#errText .a{cursor:pointer;border-radius:6px}#errText .bad{color:#a32211}#errText .pick{background:#fde7d8}#uList{list-style:none;padding:0}#uList li{display:flex;justify-content:space-between;align-items:center;margin:6px 0}#uList button{min-height:40px}
+.line{margin:2px 0;line-height:1.9}.line .q{font-size:24px}#cur .line .q{font-size:24px}

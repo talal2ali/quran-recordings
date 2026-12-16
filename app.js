@@ -6,21 +6,22 @@ const ar = n => String(n).replace(/\d/g, d => "٠١٢٣٤٥٦٧٨٩"[d]);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const token = location.hash.slice(1); const CHUNK_S = 10, VERSION = 1;
 const q = s => `<span class="q">${esc(s)}</span>`, say = s => `<span class="q say">${esc(s)}</span>`;
-const at = e => e.before ? `بعد ${q(e.before)}` : "من أول الآية";
-const last = e => e.last ? " (آخر كلمة في الآية)" : "";
+/* An instruction shows the phrase exactly as it should come out of the reader's mouth; the changed part is coloured. */
+const toks = a => a.text.split(/\s+/).filter(w => w && w !== "\u06de"), rest = (e, n = 2) => { const w = toks(task.ayat[e.idx]), k = e.qpc.at(-1) + 1; return w.slice(k, k + n).join(" "); };
+const tail = e => { const r = rest(e); return r ? q(r) + (rest(e, 3) !== r ? " …" : "") : "ثم الآية التالية"; }, head = e => e.before ? "… " + q(e.before) : "(أول الآية)", line = h => `<div class="line">${h}</div>`;
 const T = {
-  skip_word: ["تخطَّ كلمة", e => `${at(e)}<br>لا تقرأ ${say(e.target)}${last(e)}، وواصل`],
-  sub_word: ["بدّل كلمة", e => `${at(e)}<br>بدل ${q(e.target)}${last(e)}<br>قل ${say(e.say)} وواصل`],
-  extra_word: ["زد كلمة", e => `${at(e)}<br>أضف ${say(e.say)}<br>ثم أكمل من ${q(e.target)}`],
-  fix: ["أخطئ ثم صحّح", e => `${at(e)}<br>قل خطأً ${say(e.say)}<br>ثم أعدها صحيحة ${q(e.target)}${last(e)} وواصل`],
-  wrong_twice: ["أخطئ مرتين", e => `${at(e)}، بدل ${q(e.target)}${last(e)}<br>قل ${say(e.say)} ثم كررها ${say(e.say)}<br>وواصل دون تصحيح`],
-  mutashabih: ["انتقل إلى المتشابه", e => `${at(e)}<br>أكمل من ${esc(e.to_name)} (${ar(e.to_ref.split(":")[1])}):<br>${say(e.say)}<br>ثم عد إلى الآية التالية هنا`],
-  skip_ayah: ["تخطَّ هذه الآية كلها", () => "لا تقرأها"],
-  pause6: ["اسكت ٦ ثوانٍ", e => `${e.before ? at(e) : "قبل أن تبدأ الآية"} اسكت ٦ ثوانٍ<br>ثم أكمل من ${q(e.target)}`],
-  pause3: ["اسكت ٣ ثوانٍ", e => `${e.before ? at(e) : "قبل أن تبدأ الآية"} اسكت ٣ ثوانٍ<br>ثم أكمل من ${q(e.target)}`],
-  sajda_pause: ["آية سجدة", () => "بعد قراءتها اسكت ١٠ ثوانٍ، أو اسجد، ثم أكمل"],
+  skip_word: ["اترك كلمة", e => `اقرأ: ${line(`${head(e)} ${tail(e)}`)}<span class="muted">تركت كلمة ${q(e.target)}</span>`],
+  sub_word: ["بدّل كلمة", e => `اقرأ: ${line(`${head(e)} ${say(e.say)} ${tail(e)}`)}<span class="muted">بدل ${q(e.target)}</span>`],
+  extra_word: ["زد كلمة", e => `اقرأ: ${line(`${head(e)} ${say(e.say)} ${q(e.target)} ${tail(e)}`)}<span class="muted">الكلمة الملوّنة زائدة</span>`],
+  fix: ["أخطئ ثم صحّح", e => `اقرأ: ${line(`${head(e)} ${say(e.say)} ${q(e.target)} ${tail(e)}`)}<span class="muted">الملوّنة خطأ، وبعدها الصحيحة مباشرة</span>`],
+  wrong_twice: ["أخطئ مرتين", e => `اقرأ: ${line(`${head(e)} ${say(e.say)} ${say(e.say)} ${tail(e)}`)}<span class="muted">الكلمة الخطأ مرتين، بدل ${q(e.target)}</span>`],
+  mutashabih: ["ادخل في آية متشابهة", e => `اقرأ: ${line(`${head(e)} ${say(e.say)}`)}<span class="muted">الملوّن من ${esc(e.to_name)}. لا تكمل الآية الأصلية، وانتقل إلى التي بعدها</span>`],
+  skip_ayah: ["اترك هذه الآية كلها", () => "لا تقرأها، واضغط «تركتها، التالية»"],
+  pause6: ["اسكت ٦ ثوانٍ", e => line(`${head(e)} <b class="say">⏸ ٦ ثوانٍ</b> ${q(e.target)} ${tail(e)}`)],
+  pause3: ["اسكت ٣ ثوانٍ", e => line(`${head(e)} <b class="say">⏸ ٣ ثوانٍ</b> ${q(e.target)} ${tail(e)}`)],
+  sajda_pause: ["آية سجدة", () => "اقرأها، ثم اسكت ١٠ ثوانٍ أو اسجد، ثم أكمل"],
 };
-const KIND = { correct: ["قراءة صحيحة", "اقرأ قراءة عادية، بلا أي خطأ مقصود."], errors: ["أخطاء متعمّدة", "تظهر لك تعليمات مثل «تخطَّ هذه الكلمة»، فتنفّذها وأنت تقرأ."], session: ["تلاوة متصلة", "تلاوة عادية فيها تعليمات قليلة."] };
+const KIND = { correct: ["قراءة صحيحة", "اقرأ قراءة عادية، بلا أي خطأ مقصود."], errors: ["أخطاء متعمّدة", "تظهر لك أحياناً عبارة فيها خطأ مقصود، فاقرأها كما هي مكتوبة، ثم أكمل."], session: ["تلاوة متصلة", "تلاوة عادية فيها تعليمات قليلة."] };
 
 /* ---------- storage on the phone ---------- */
 let db;
@@ -113,7 +114,7 @@ async function mic() {
       for (;;) {
         const { value: d, done } = await me.read(); if (done) return;
         if (!sr) { sr = d.sampleRate; down = sr % 16000 ? null : sr === 16000 ? x => x : decimator(sr / 16000); rate = down ? 16000 : sr; }
-        if (due != null && d.timestamp - due > 3000 && live) { drop += (d.timestamp - due) / 1e6; A.holes.push([A.n, Math.round((d.timestamp - due) / 1000)]); }   // sound the phone itself lost, with its place
+        if (due != null && d.timestamp - due > 8000 && live) { drop += (d.timestamp - due) / 1e6; A.holes.push([A.n, Math.round((d.timestamp - due) / 1000)]); }   // sound the phone itself lost, with its place
         due = d.timestamp + d.numberOfFrames / sr * 1e6;
         const x = new Float32Array(d.numberOfFrames); d.copyTo(x, { planeIndex: 0, format: "f32-planar" }); d.close(); const y = down ? down(x) : x; if (y.length) block(pcm16(y));
       }
@@ -152,7 +153,7 @@ function draw() {
   const x = box.querySelector(`[data-i="${cur}"]`), k = x.querySelector(".mark") || x; box.scrollTop = Math.min(x.offsetTop - 10, Math.max(x.offsetTop - 10, k.offsetTop - box.clientHeight / 2));
   const off = A.hide && !A.peeked.has(cur); box.classList.toggle("off", !!off); $("peek").hidden = !A.hide; $("peek").disabled = !off;
   $("cur").hidden = !e; $("cur").className = c ? "card act" : "card soon"; if (e) $("cur").innerHTML = `<h2>${c ? "الآن" : "في الآية القادمة"}: ${T[e.type][0]}</h2>${T[e.type][1](e)}`;
-  const skip = c?.type === "skip_ayah"; $("next").textContent = skip ? "تخطيتها، التالية" : cur === task.ayat.length - 1 ? "أنهيت آخر آية" : "أنهيت الآية";
+  const skip = c?.type === "skip_ayah"; $("next").textContent = skip ? "تركتها، التالية" : cur === task.ayat.length - 1 ? "أنهيت آخر آية" : "أنهيت الآية";
   $("did").hidden = !task.events.length; $("did").disabled = !c || skip || A.taps.some(t => t.type === "did" && t.event === c.id); $("undo").disabled = !cur;
   if (!A.hide) A.peeked.add(cur);
 }
@@ -223,7 +224,7 @@ $("agree").onchange = e => $("agreeGo").disabled = !e.target.checked;
 $("agreeGo").onclick = async () => { st.consent = new Date().toISOString(); await save(); home(); };
 $("go").onclick = async () => {
   $("rTitle").innerHTML = KIND[task.kind][0]; $("rInfo").innerHTML = place(task); passage($("rText"), task.ayat); $("start").disabled = true; $("micMsg").textContent = "اقرأ أول آية بصوتك المعتاد.";
-  $("how").innerHTML = `<h2>الأزرار أثناء القراءة</h2><dl><dt>أنهيت الآية</dt><dd>اضغطه بعد كل آية.</dd>${task.events.length ? "<dt>نفّذتها الآن</dt><dd>اضغطه لحظة تنفيذ التعليمة.</dd>" : ""}<dt>الآية السابقة</dt><dd>إن ضغطت «أنهيت الآية» بالخطأ.</dd><dt>إنهاء</dt><dd>إن أردت التوقف قبل آخر المقطع.</dd></dl><h2>تنبيهات</h2><ul><li>مكان هادئ، والجهاز على بعد شبر تقريباً.</li>${task.events.length ? "<li>تظهر التعليمة قبل آيتها، وكلمتها ملوّنة في النص.</li>" : "<li>إن أخطأت دون قصد فصحّح وواصل.</li>"}<li>اقرأ البسملة في أول السورة (إلا التوبة).</li><li>عند آية سجدة واصل، إلا إن ظهرت تعليمة.</li><li>لا تخرج من الصفحة حتى تنتهي.</li></ul>`;
+  $("how").innerHTML = `<h2>الأزرار أثناء القراءة</h2><dl><dt>أنهيت الآية</dt><dd>اضغطه بعد كل آية.</dd>${task.events.length ? "<dt>نفّذتها الآن</dt><dd>اضغطه بعد قراءة العبارة التي في الإطار.</dd>" : ""}<dt>الآية السابقة</dt><dd>إن ضغطت «أنهيت الآية» بالخطأ.</dd><dt>إنهاء</dt><dd>إن أردت التوقف قبل آخر المقطع.</dd></dl><h2>تنبيهات</h2><ul><li>مكان هادئ، والجهاز على بعد شبر تقريباً.</li>${task.events.length ? "<li>عندما يظهر إطار برتقالي، اقرأ العبارة التي فيه كما هي، ثم أكمل من النص.</li>" : "<li>إن أخطأت دون قصد فصحّح وواصل.</li>"}<li>اقرأ البسملة في أول السورة (إلا التوبة).</li><li>عند آية سجدة واصل، إلا إن ظهرت تعليمة.</li><li>لا تخرج من الصفحة حتى تنتهي.</li></ul>`;
   show("ready"); try { await mic(); } catch (e) { $("micMsg").innerHTML = `<span class="warn">لا أستطيع استخدام الميكروفون. اسمح به من إعدادات المتصفح ثم أعد فتح الصفحة. إن فتحت الرابط من داخل واتساب فافتحه في Chrome أو Safari.</span>`; }
 };
 $("back").onclick = () => { micOff(); home(); }; $("start").onclick = begin; $("next").onclick = next; $("again").onclick = home;
@@ -231,7 +232,7 @@ $("did").onclick = () => { const e = ev(cur); if (live && e) { tap("did", { even
 $("undo").onclick = () => { if (live && cur) { tap("undo"); cur--; draw(); } };
 $("peek").onclick = () => { if (live) { A.peeked.add(cur); tap("peek"); draw(); } };
 for (const i of ["look", "memo"]) $(i).onclick = () => { $("look").classList.toggle("on", i === "look"); $("memo").classList.toggle("on", i === "memo"); $("mode").textContent = i === "look" ? "النص أمامك طوال التسجيل." : "النص مخفي، ويظهر زر «أظهر الآية» إن نسيت."; };
-$("stop").onclick = () => { if (confirm("هل تريد إنهاء التسجيل الآن؟")) finish("user"); };
+let sure = 0; $("stop").onclick = () => { if (Date.now() - sure < 4000) { sure = 0; return finish("user"); } sure = Date.now(); $("stop").textContent = "اضغط مرة ثانية للإنهاء"; setTimeout(() => $("stop").textContent = "إنهاء", 4000); };      // no pop-up: it would stop the recording
 $("save").onclick = () => store(null); $("discard").onclick = () => { $("why").hidden = !$("why").hidden; };
 $("why").onclick = e => { const b = e.target.closest("[data-w]"); if (b) { $("why").hidden = true; store(b.dataset.w); } };
 addEventListener("beforeunload", e => { if (live || !$("review").hidden || !$("done").hidden && uploading) e.preventDefault(); });
