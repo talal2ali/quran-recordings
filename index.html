@@ -1,0 +1,28 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#1f5c4d">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://rec.mquran.app; style-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>تسجيل التلاوة</title><link rel="stylesheet" href="style.css"></head><body><main>
+<section id="msg"><p>جارٍ التحميل…</p></section>
+
+<section id="consent" hidden><h1>السلام عليكم</h1>
+<p>نبني تطبيقاً مجانياً يستمع لتلاوة القرآن وينبّه القارئ إذا أخطأ في حفظه. نحتاج صوتك لنعلّمه ونختبره.</p>
+<div class="card"><h2>ماذا يحدث لصوتك؟</h2><ul><li>يُرسل مشفّراً عبر شركة Cloudflare إلى حاسوب من أرسل لك هذا الرابط، ويُحفظ عليه وحده.</li><li>يُستخدم لتطوير هذا التطبيق واختباره فقط، ولا يُنشر.</li><li>قد يستمع إليه هو أو أحد إخوتك المشاركين لمراجعته.</li><li>تُستخدم أصوات بعضكم لضبط التطبيق، وأصوات الآخرين لاختباره فقط. اسأله عن صوتك.</li><li>تستطيع أن تطلب منه حذفه متى شئت. ما تعلّمه التطبيق منه قبل ذلك لا يُمحى.</li><li>بعض التسجيلات فيها أخطاء <b>متعمّدة</b> نطلبها منك، لنتأكد أن التطبيق يكتشفها.</li></ul></div>
+<label class="check"><input type="checkbox" id="agree"> قرأت هذا وأوافق على استخدام صوتي</label><button class="main" id="agreeGo" disabled>متابعة</button></section>
+
+<section id="home" hidden><h1>تسجيل التلاوة</h1><div class="card" id="progress"></div><div class="card" id="task"></div><button class="main" id="go">ابدأ</button><div id="pending"></div>
+<p class="muted">افتح الرابط من هذا الجهاز نفسه كل مرة، لأن تقدّمك محفوظ فيه.</p></section>
+
+<section id="ready" hidden><h1 id="rTitle"></h1><p id="rInfo"></p><div class="card q big" id="rFirst"></div>
+<div class="card"><b>جرّب الميكروفون</b><div class="bar"><i id="lvl0"></i></div><p id="micMsg" class="muted">اقرأ آية بصوتك المعتاد.</p></div>
+<div class="card" id="how"></div><button class="main" id="start" disabled>ابدأ التسجيل</button><button id="back">رجوع</button></section>
+
+<section id="rec" hidden><div class="row sp"><span><span class="dot"></span> <b id="clock">٠:٠٠</b></span><span class="muted" id="where"></span></div><div class="bar"><i id="lvl"></i></div>
+<div id="now"></div><div class="card q" id="text" hidden></div><div class="card" id="cur"></div><div class="card" id="nxt"></div><p class="warn" id="recMsg" role="status"></p>
+<footer><button class="main" id="next">أنهيت الآية</button><button id="did">نفّذتها الآن</button><div class="row"><button id="undo">الآية السابقة</button><button id="peek">أظهر الآية</button><button id="stop">إنهاء</button></div></footer></section>
+
+<section id="review" hidden><h1>ماذا حدث فعلاً؟</h1><p class="warn" id="qual"></p><div id="evs"></div>
+<div class="card"><b>هل أخطأت خطأً لم تقصده؟</b><p class="muted">اختر الآية ونوع الخطأ. إن لم يحدث شيء فتجاوز هذا.</p><div class="row"><select id="uA"></select><select id="uT"><option value="word">كلمة ناقصة أو مبدلة أو زائدة</option><option value="ayah">آية ناقصة أو مكررة</option><option value="vowel">حركة فقط</option><option value="other">شيء آخر</option></select><button id="uAdd">أضف</button></div><ul id="uList"></ul></div>
+<button class="main" id="save">حفظ</button><button id="discard">التسجيل لا يصلح…</button><div class="card" id="why" hidden><p>ما السبب؟ أخطاء القراءة ليست سبباً، فهي مفيدة لنا.</p><div class="row"><button data-w="bad_sound">الصوت لا يُسمع أو متقطع</button><button data-w="interrupted">قاطعني أحد أو ضجيج</button></div></div></section>
+
+<section id="done" hidden><h1>جزاك الله خيراً</h1><div class="card"><p id="upMsg"></p><div class="bar"><i id="upBar"></i></div></div><button class="main" id="again">متابعة</button></section>
+</main><script src="config.js"></script><script src="app.js"></script></body></html>
