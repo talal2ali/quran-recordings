@@ -11,7 +11,7 @@ button.on{background:#1f5c4d;color:#fff;border-color:#1f5c4d}button:disabled{opa
 .check{display:flex;gap:12px;align-items:flex-start;margin:16px 0}.check input{width:26px;height:26px;flex:none}
 .bar{height:10px;background:#e8e3d5;border-radius:6px;overflow:hidden;margin:6px 0}.bar i{display:block;height:100%;background:#1f5c4d;width:0}.dot{display:inline-block;width:12px;height:12px;border-radius:50%;background:#c22d18}
 .gap{margin-top:22px}.say{color:#b8480f}
-.mushaf{font-size:29px;line-height:2.15;text-align:justify;text-align-last:center;white-space:pre-wrap}.mushaf .t,.mushaf .b{display:block;text-align:center}.mushaf .t{background:#efe9d8;border-radius:8px;margin:10px 0 4px;font-size:25px}
+.mushaf{font-size:29px;line-height:2.15;text-align:justify;text-align-last:center;white-space:pre-wrap}.mushaf.short{max-height:38dvh;overflow:auto}.mushaf .t,.mushaf .b{display:block;text-align:center}.mushaf .t{background:#efe9d8;border-radius:8px;margin:10px 0 4px;font-size:25px}
 #rec{display:flex;flex-direction:column;height:100dvh;margin:-18px -16px calc(-24px - env(safe-area-inset-bottom));padding:10px 14px 0}
 #rec header{flex:none}#rec header .card{margin:6px 0;padding:8px 12px;max-height:34dvh;overflow:auto;line-height:1.55}#cur h2{font-size:17px}#cur .q{font-size:22px;line-height:1.75}#cur.act{border:2px solid #b8480f;background:#fff6ef}#cur.soon{background:#fbfaf6}
 #rec #text{flex:1;min-height:90px;overflow:auto;background:#fff;border:1px solid #ddd8ca;border-radius:12px;padding:6px 14px 40px;color:#66706a;position:relative}#text .now{color:#000;background:#eef4ef;border-radius:6px}#text .mark{color:#b8480f;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:.5em}

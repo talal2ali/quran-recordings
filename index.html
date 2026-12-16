@@ -1,7 +1,7 @@
 <!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#1f5c4d">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://rec.mquran.app; style-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
-<title>تسجيل التلاوة</title><link rel="stylesheet" href="style.css?v=32d0425475"></head><body><main>
+<title>تسجيل التلاوة</title><link rel="stylesheet" href="style.css?v=49d50e101f"></head><body><main>
 <section id="msg"><p>جارٍ التحميل…</p></section>
 
 <section id="consent" hidden><h1>السلام عليكم</h1>
@@ -9,12 +9,12 @@
 <div class="card"><h2>ماذا يحدث لصوتك؟</h2><ul><li>يُرسل مشفّراً عبر شركة Cloudflare إلى حاسوب من أرسل لك هذا الرابط، ويُحفظ عليه وحده.</li><li>يُستخدم لتطوير هذا التطبيق واختباره فقط، ولا يُنشر.</li><li>قد يستمع إليه هو أو أحد إخوتك المشاركين لمراجعته.</li><li>تُستخدم أصوات بعضكم لضبط التطبيق، وأصوات الآخرين لاختباره فقط. اسأله عن صوتك.</li><li>تستطيع أن تطلب منه حذفه متى شئت. ما تعلّمه التطبيق منه قبل ذلك لا يُمحى.</li><li>بعض التسجيلات فيها أخطاء <b>متعمّدة</b> نطلبها منك، لنتأكد أن التطبيق يكتشفها.</li></ul></div>
 <label class="check"><input type="checkbox" id="agree"> قرأت هذا وأوافق على استخدام صوتي</label><button class="main" id="agreeGo" disabled>متابعة</button></section>
 
-<section id="home" hidden><h1>تسجيل التلاوة</h1><div class="card" id="progress"></div><div class="card" id="task"></div><button class="main" id="go">ابدأ</button><div id="pending"></div>
+<section id="home" hidden><h1>تسجيل التلاوة</h1><div class="card" id="progress"></div><div class="card" id="task"></div><button class="main" id="go">ابدأ</button><div id="pending"></div><div id="hBox"><h2 class="gap">ما ستقرؤه</h2><div class="card q mushaf" id="hText"></div><p class="muted">النص والخط من مجمع الملك فهد لطباعة المصحف الشريف، رواية حفص، النسخة ٣٫٠.</p></div>
 <p class="muted">افتح الرابط من هذا الجهاز نفسه كل مرة، لأن تقدّمك محفوظ فيه.</p></section>
 
-<section id="ready" hidden><h1 id="rTitle"></h1><p id="rInfo"></p>
-<div class="card"><b>جرّب الميكروفون</b><div class="bar"><i id="lvl0"></i></div><p id="micMsg" class="muted">اقرأ آية بصوتك المعتاد.</p></div>
-<div class="card" id="how"></div><button class="main" id="start" disabled>ابدأ التسجيل</button><button id="back">رجوع</button><h2 class="gap">المقطع</h2><div class="card q mushaf" id="rText"></div><p class="muted">النص والخط من مجمع الملك فهد لطباعة المصحف الشريف، رواية حفص، النسخة ٣٫٠.</p></section>
+<section id="ready" hidden><h1 id="rTitle"></h1><p id="rInfo"></p><div class="card q mushaf short" id="rText" tabindex="0"></div>
+<div class="card"><b>جرّب الميكروفون</b><div class="bar"><i id="lvl0"></i></div><p id="micMsg" class="muted">اقرأ أول آية بصوتك المعتاد.</p></div>
+<button class="main" id="start" disabled>ابدأ التسجيل</button><div class="card" id="how"></div><button id="back">رجوع</button></section>
 
 <section id="rec" hidden><header><div class="row sp"><span><span class="dot"></span> <b id="clock">٠:٠٠</b></span><b id="now"></b><span class="muted" id="where"></span></div><div class="bar"><i id="lvl"></i></div><p class="warn" id="recMsg" role="status"></p>
 <div class="card" id="cur"></div></header><div id="text" class="q mushaf" tabindex="0"></div>
@@ -25,4 +25,4 @@
 <button class="main" id="save">حفظ</button><button id="discard">التسجيل لا يصلح…</button><div class="card" id="why" hidden><p>ما السبب؟ أخطاء القراءة ليست سبباً، فهي مفيدة لنا.</p><div class="row"><button data-w="bad_sound">الصوت لا يُسمع أو متقطع</button><button data-w="interrupted">قاطعني أحد أو ضجيج</button></div></div></section>
 
 <section id="done" hidden><h1>جزاك الله خيراً</h1><div class="card"><p id="upMsg"></p><div class="bar"><i id="upBar"></i></div></div><button class="main" id="again">متابعة</button></section>
-</main><script src="config.js?v=f11829f055"></script><script src="app.js?v=8562a989e8"></script></body></html>
+</main><script src="config.js?v=f11829f055"></script><script src="app.js?v=5ba824aa80"></script></body></html>

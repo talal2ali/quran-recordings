@@ -63,9 +63,10 @@ const save = () => put("st", st);
 const todo = () => tasks.filter(t => !st.done[t.id] && (!t.spare || st.spare));
 async function home() {
   const n = todo(), a = tasks.filter(t => !t.spare).length, d = a - tasks.filter(t => !t.spare && !st.done[t.id]).length; task = n[0];
-  $("progress").innerHTML = `<b>${ar(d)}</b> من ${ar(a)} تسجيلاً<div class="bar"><i id="pb"></i></div>`; $("pb").style.width = 100 * d / a + "%";
+  $("progress").innerHTML = `<b>${ar(d)}</b> من ${ar(a)} ${a > 10 ? "تسجيلاً" : "تسجيلات"}<div class="bar"><i id="pb"></i></div>`; $("pb").style.width = 100 * d / a + "%";
   if (!task) { $("task").innerHTML = "<h2>أكملت كل التسجيلات. جزاك الله خيراً</h2>"; $("go").hidden = true; }
-  else $("task").innerHTML = `<p class="muted">التسجيل التالي</p><h2>${KIND[task.kind][0]}</h2><p>${KIND[task.kind][1]}</p><p>${place(task)}. نحو ${ar(Math.max(3, Math.round(task.words / 85)))} دقائق.</p>`;
+  else $("task").innerHTML = `<p class="muted">التسجيل التالي</p><h2>${KIND[task.kind][0]}</h2><p>${KIND[task.kind][1]}</p><p>${place(task)}. ${(m => m < 2 ? "نحو دقيقة" : m === 2 ? "نحو دقيقتين" : `نحو ${ar(m)} دقائق`)(Math.round(task.words / 85))}.</p>`;
+  $("hBox").hidden = !task; if (task) passage($("hText"), task.ayat);
   show("home"); left(); upload();
 }
 const place = t => { const a = t.ayat[0], z = t.ayat.at(-1); return `من ${esc(a.surah)} (${ar(a.ayah)}) إلى ${esc(z.surah)} (${ar(z.ayah)})، الصفحة ${ar(a.page)}`; };
@@ -185,7 +186,7 @@ function settle(s, t, res) {                                   // a failed test 
 $("agree").onchange = e => $("agreeGo").disabled = !e.target.checked;
 $("agreeGo").onclick = async () => { st.consent = new Date().toISOString(); await save(); home(); };
 $("go").onclick = async () => {
-  $("rTitle").innerHTML = KIND[task.kind][0]; $("rInfo").innerHTML = place(task); passage($("rText"), task.ayat); $("start").disabled = true; $("micMsg").textContent = "اقرأ آية بصوتك المعتاد.";
+  $("rTitle").innerHTML = KIND[task.kind][0]; $("rInfo").innerHTML = place(task); passage($("rText"), task.ayat); $("start").disabled = true; $("micMsg").textContent = "اقرأ أول آية بصوتك المعتاد.";
   $("how").innerHTML = `<ul><li>ضع الجهاز أمامك على بعد شبر تقريباً، في مكان هادئ.</li><li>اقرأ من النص الذي أمامك، أو اضغط «أخفِ النص» لتقرأ من حفظك.</li><li>اضغط «أنهيت الآية» بعد كل آية.</li>${task.events.length ? "<li>تظهر التعليمة قبل آيتها، وتُلوَّن كلمتها في النص. عند تنفيذها اضغط «نفّذتها الآن».</li>" : "<li>إن أخطأت دون قصد فصحّح وواصل، وأخبرنا في النهاية.</li>"}<li>إذا بدأت سورة جديدة فاقرأ البسملة (إلا التوبة).</li><li>إذا مررت بآية سجدة فواصل القراءة، إلا إن ظهرت لك تعليمة.</li><li>لا تخرج من الصفحة حتى تنتهي.</li></ul>`;
   show("ready"); try { await mic(); } catch (e) { $("micMsg").innerHTML = `<span class="warn">لا أستطيع استخدام الميكروفون. اسمح به من إعدادات المتصفح ثم أعد فتح الصفحة. إن فتحت الرابط من داخل واتساب فافتحه في Chrome أو Safari.</span>`; }
 };
