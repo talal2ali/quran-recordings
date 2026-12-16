@@ -70,6 +70,21 @@ async function home() {
 }
 const place = t => { const a = t.ayat[0], z = t.ayat.at(-1); return `من ${esc(a.surah)} (${ar(a.ayah)}) إلى ${esc(z.surah)} (${ar(z.ayah)})، الصفحة ${ar(a.page)}`; };
 
+/* ---------- the passage, character for character as in the Complex's file ---------- */
+const span = (cls, t) => { const e = document.createElement("span"); e.className = cls; e.textContent = t; return e; };
+function passage(box, ayat) {
+  box.replaceChildren();
+  ayat.forEach((a, i) => {
+    if (a.title) { box.append(span("t", a.title)); if (a.basmala) box.append(span("b", a.basmala)); } else if (i) box.append(" ");
+    const e = span("a", a.text + a.end); e.dataset.i = i; box.append(e);
+  });
+}
+function mark(e, a, words) {                                  // colours the words of an instruction without touching a character
+  e.replaceChildren(); let n = -1; const set = new Set(words);
+  for (const p of a.text.split(/(\s+)/)) { if (p && p.trim() && p !== "\u06de") n++; e.append(set.has(n) && p.trim() && p !== "\u06de" ? span("mark", p) : p); }
+  e.append(a.end);
+}
+
 /* ---------- microphone ---------- */
 let ctx, stream, node, wake, live = false, level = 0;
 async function mic() {
@@ -103,13 +118,14 @@ const keep = () => put("active", { task: A.task, att: A.att, dir: A.dir, rate: A
 let cur = 0; const ev = i => task.events.find(e => e.idx === i);
 const tap = (type, x = {}) => { A.taps.push({ type, sample: A.n, t: Date.now(), idx: cur, ...x }); keep(); };
 function draw() {
-  const a = task.ayat[cur], c = ev(cur), n = ev(cur + 1);
-  $("now").innerHTML = `${esc(a.surah)}، الآية ${ar(a.ayah)}`; $("where").textContent = `${ar(cur + 1)} من ${ar(task.ayat.length)}`;
-  $("text").textContent = a.text; $("text").hidden = !(task.show_text || A.peeked.has(cur)); $("peek").hidden = !!task.show_text;
-  $("cur").className = c ? "card act" : "card"; $("cur").innerHTML = c ? `<h2>الآن: ${T[c.type][0]}</h2>${T[c.type][1](c)}` : `<h2>اقرأ قراءة صحيحة</h2>`;
-  $("nxt").hidden = !n; if (n) $("nxt").innerHTML = `<h2>الآية القادمة: ${T[n.type][0]}</h2>${T[n.type][1](n)}`;
+  const a = task.ayat[cur], c = ev(cur), n = ev(cur + 1), e = c || n, box = $("text");
+  $("now").textContent = `${a.surah.replace(/^\S+\s/, "")} ${ar(a.ayah)}`; $("where").textContent = `${ar(cur + 1)} من ${ar(task.ayat.length)}`;
+  for (const x of box.querySelectorAll(".a")) { const i = +x.dataset.i, v = ev(i), on = i === cur || i === cur + 1 && v; x.classList.toggle("now", i === cur); mark(x, task.ayat[i], on && v?.qpc || []); }
+  const x = box.querySelector(`[data-i="${cur}"]`), k = x.querySelector(".mark") || x; box.scrollTop = Math.min(x.offsetTop - 10, Math.max(x.offsetTop - 10, k.offsetTop - box.clientHeight / 2));
+  box.classList.toggle("off", !!A.hide); $("peek").textContent = A.hide ? "أظهر النص" : "أخفِ النص";
+  $("cur").hidden = !e; $("cur").className = c ? "card act" : "card soon"; if (e) $("cur").innerHTML = `<h2>${c ? "الآن" : "في الآية القادمة"}: ${T[e.type][0]}</h2>${T[e.type][1](e)}`;
   const skip = c?.type === "skip_ayah"; $("next").textContent = skip ? "تخطيتها، التالية" : cur === task.ayat.length - 1 ? "أنهيت آخر آية" : "أنهيت الآية";
-  $("did").hidden = !task.events.length; $("did").disabled = !c || skip || A.taps.some(t => t.type === "did" && t.event === c.id); $("undo").disabled = !cur;
+  $("did").hidden = !task.events.length; $("did").disabled = !c || skip || A.taps.some(t => t.type === "did" && t.event === c.id); $("undo").disabled = !cur; if (!A.hide) A.peeked.add(cur);
 }
 function next() { if (!live) return; tap(ev(cur)?.type === "skip_ayah" ? "ayah_skipped" : "ayah_end"); if (cur === task.ayat.length - 1) { $("next").disabled = true; setTimeout(() => finish("end"), 1500); } else { cur++; draw(); } }
 async function begin() {
@@ -123,7 +139,7 @@ async function begin() {
   try { wake = await navigator.wakeLock.request("screen"); } catch { wake = null; }
   try { await queue(`${A.dir}/start.json`, JSON.stringify({ v: VERSION, task: task.id, reader: task.reader, split: task.split, rate: A.rate, settings: A.settings, agent: navigator.userAgent, persisted: !!kept, wake: !!wake, t0: A.t0, consent: st.consent }), "application/json"); await keep(); }
   catch (e) { console.error(e); A = null; return no("لا أستطيع الحفظ في هذا الجهاز. أفرغ مساحة ثم أعد فتح الصفحة."); }
-  $("next").disabled = false; $("recMsg").textContent = wake ? "" : "اجعل قفل الشاشة التلقائي ٥ دقائق أو أكثر، حتى لا يتوقف التسجيل."; show("rec"); draw(); lastBlock = performance.now(); live = true;
+  $("next").disabled = false; $("recMsg").textContent = wake ? "" : "اجعل قفل الشاشة التلقائي ٥ دقائق أو أكثر، حتى لا يتوقف التسجيل."; show("rec"); passage($("text"), task.ayat); draw(); lastBlock = performance.now(); live = true;
 }
 async function finish(why) {
   if (!live) return; live = false; A.why = why; A.t1 = Date.now(); tap("stop", { why }); flush(); micOff(); await A.w; await keep().catch(() => { }); review();
@@ -155,7 +171,7 @@ $("uAdd").onclick = () => { un.push({ idx: +$("uA").value, type: $("uT").value, 
 $("uList").onclick = e => { const b = e.target.closest("button"); if (b) { un.splice(+b.dataset.i, 1); list(); check(); } };
 async function store(failed) {                                // failed = null, or the technical reason
   $("save").disabled = $("discard").disabled = true; failed ||= early() ? "cut_early" : null;
-  const end = JSON.stringify({ v: VERSION, failed, chunks: A.chunks, samples: A.n, rate: A.rate, quality: A.q, taps: A.taps, times: A.times, review: answers(), unplanned: un.map(({ idx, type }) => ({ idx, type })), peeked: [...A.peeked], last_idx: cur });
+  const end = JSON.stringify({ v: VERSION, failed, chunks: A.chunks, samples: A.n, rate: A.rate, quality: A.q, taps: A.taps, times: A.times, review: answers(), unplanned: un.map(({ idx, type }) => ({ idx, type })), text_shown: [...A.peeked], last_idx: cur });
   const next = structuredClone(st); settle(next, task, failed ? "failed" : "done");
   try { await new Promise((ok, no) => { const t = db.transaction(["out", "kv"], "readwrite"); t.objectStore("out").put({ body: end, type: "application/json" }, `${A.dir}/end.json`); t.objectStore("kv").put(next, "st"); t.objectStore("kv").put(null, "active"); t.oncomplete = ok; t.onerror = t.onabort = () => no(t.error); }); }
   catch (e) { console.error(e); $("qual").textContent = "لا أستطيع الحفظ. أفرغ مساحة في الجهاز ثم اضغط حفظ مرة أخرى. لا تغلق الصفحة."; $("discard").disabled = false; return ready(); }
@@ -169,14 +185,14 @@ function settle(s, t, res) {                                   // a failed test 
 $("agree").onchange = e => $("agreeGo").disabled = !e.target.checked;
 $("agreeGo").onclick = async () => { st.consent = new Date().toISOString(); await save(); home(); };
 $("go").onclick = async () => {
-  $("rTitle").innerHTML = KIND[task.kind][0]; $("rInfo").innerHTML = place(task); $("rFirst").textContent = task.ayat[0].text; $("start").disabled = true; $("micMsg").textContent = "اقرأ آية بصوتك المعتاد.";
-  $("how").innerHTML = `<ul><li>ضع الجهاز أمامك على بعد شبر تقريباً، في مكان هادئ.</li><li>اضغط «أنهيت الآية» بعد كل آية.</li>${task.events.length ? "<li>تظهر التعليمة قبل آيتها. عند تنفيذها اضغط «نفّذتها الآن».</li>" : "<li>إن أخطأت دون قصد فصحّح وواصل، وأخبرنا في النهاية.</li>"}<li>إذا بدأت سورة جديدة فاقرأ البسملة (إلا التوبة).</li><li>إذا مررت بآية سجدة فواصل القراءة، إلا إن ظهرت لك تعليمة.</li><li>لا تخرج من الصفحة حتى تنتهي.</li></ul>`;
+  $("rTitle").innerHTML = KIND[task.kind][0]; $("rInfo").innerHTML = place(task); passage($("rText"), task.ayat); $("start").disabled = true; $("micMsg").textContent = "اقرأ آية بصوتك المعتاد.";
+  $("how").innerHTML = `<ul><li>ضع الجهاز أمامك على بعد شبر تقريباً، في مكان هادئ.</li><li>اقرأ من النص الذي أمامك، أو اضغط «أخفِ النص» لتقرأ من حفظك.</li><li>اضغط «أنهيت الآية» بعد كل آية.</li>${task.events.length ? "<li>تظهر التعليمة قبل آيتها، وتُلوَّن كلمتها في النص. عند تنفيذها اضغط «نفّذتها الآن».</li>" : "<li>إن أخطأت دون قصد فصحّح وواصل، وأخبرنا في النهاية.</li>"}<li>إذا بدأت سورة جديدة فاقرأ البسملة (إلا التوبة).</li><li>إذا مررت بآية سجدة فواصل القراءة، إلا إن ظهرت لك تعليمة.</li><li>لا تخرج من الصفحة حتى تنتهي.</li></ul>`;
   show("ready"); try { await mic(); } catch (e) { $("micMsg").innerHTML = `<span class="warn">لا أستطيع استخدام الميكروفون. اسمح به من إعدادات المتصفح ثم أعد فتح الصفحة. إن فتحت الرابط من داخل واتساب فافتحه في Chrome أو Safari.</span>`; }
 };
 $("back").onclick = () => { micOff(); home(); }; $("start").onclick = begin; $("next").onclick = next; $("again").onclick = home;
 $("did").onclick = () => { const e = ev(cur); if (live && e) { tap("did", { event: e.id }); draw(); } };
 $("undo").onclick = () => { if (live && cur) { tap("undo"); cur--; draw(); } };
-$("peek").onclick = () => { if (live) { A.peeked.add(cur); tap("peek"); draw(); } };
+$("peek").onclick = () => { if (live) { A.hide = !A.hide; tap(A.hide ? "text_off" : "text_on"); draw(); } };
 $("stop").onclick = () => { if (confirm("هل تريد إنهاء التسجيل الآن؟")) finish("user"); };
 $("save").onclick = () => store(null); $("discard").onclick = () => { $("why").hidden = !$("why").hidden; };
 $("why").onclick = e => { const b = e.target.closest("[data-w]"); if (b) { $("why").hidden = true; store(b.dataset.w); } };
