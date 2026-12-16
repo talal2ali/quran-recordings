@@ -86,18 +86,45 @@ function mark(e, a, words) {                                  // colours the wor
   e.append(a.end);
 }
 
-/* ---------- microphone ---------- */
-let ctx, stream, node, wake, live = false, level = 0;
+/* ---------- microphone ----------
+   The first phone trial lost about 2% of the sound in pieces of 10 ms: an AudioContext runs on the loudspeaker's clock and drops microphone
+   buffers when the two disagree. So the samples are taken directly from the microphone track where the browser allows it
+   (MediaStreamTrackProcessor: Chrome, Brave, Edge), and brought to 16 kHz here. The AudioContext is only the fallback, at its own rate. */
+let ctx, stream, reader, wake, live = false, level = 0, rate = 16000, via = "", drop = 0;
+function decimator(r) {                                       // low-pass filter + every r-th sample (48 kHz → 16 kHz)
+  const N = 96 * r + 1, h = new Float32Array(N), m = (N - 1) / 2; let sum = 0;
+  for (let i = 0; i < N; i++) { const x = (i - m) / r * .94; h[i] = (x ? Math.sin(Math.PI * x) / (Math.PI * x) : 1) * (.42 - .5 * Math.cos(2 * Math.PI * i / (N - 1)) + .08 * Math.cos(4 * Math.PI * i / (N - 1))); sum += h[i]; }
+  for (let i = 0; i < N; i++) h[i] /= sum;
+  let t = new Float32Array(N - 1), skip = 0;                   // the end of the previous block, so that blocks join without a seam
+  return x => {
+    const z = new Float32Array(t.length + x.length); z.set(t); z.set(x, t.length); const out = [];
+    let i = skip; for (; i + N <= z.length; i += r) { let a = 0; for (let k = 0; k < N; k++) a += h[k] * z[i + k]; out.push(a); }
+    skip = i - (z.length - N + 1); t = z.slice(z.length - N + 1); return out;
+  };
+}
+const pcm16 = x => { const b = new Int16Array(x.length); for (let i = 0; i < x.length; i++) b[i] = Math.max(-32768, Math.min(32767, Math.round(x[i] * 32767))); return b; };
 async function mic() {
   if (stream?.active) return;
   stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
-  const build = async o => { ctx = new AudioContext(o); await ctx.audioWorklet.addModule("pcm.js"); node = new AudioWorkletNode(ctx, "pcm"); ctx.createMediaStreamSource(stream).connect(node); };
-  try { await build({ sampleRate: 16000 }); } catch { ctx?.close(); await build(); }       // some browsers cannot resample the microphone
-  node.connect(ctx.destination); node.port.onmessage = e => block(e.data); await ctx.resume();
-  const t = stream.getAudioTracks()[0]; t.onended = t.onmute = () => finish("mic_ended"); ctx.onstatechange = () => { if (ctx && ctx.state !== "running") ctx.resume().catch(() => { }); };
+  const t = stream.getAudioTracks()[0]; t.onended = t.onmute = () => finish("mic_ended");
+  if (window.MediaStreamTrackProcessor) {
+    via = "track"; reader = new MediaStreamTrackProcessor({ track: t, maxBufferSize: 500 }).readable.getReader(); const me = reader; let down, sr = 0, due = null;
+    (async () => {
+      for (;;) {
+        const { value: d, done } = await me.read(); if (done) return;
+        if (!sr) { sr = d.sampleRate; down = sr % 16000 ? null : sr === 16000 ? x => x : decimator(sr / 16000); rate = down ? 16000 : sr; }
+        if (due != null && d.timestamp - due > 3000 && live) { drop += (d.timestamp - due) / 1e6; A.holes.push([A.n, Math.round((d.timestamp - due) / 1000)]); }   // sound the phone itself lost, with its place
+        due = d.timestamp + d.numberOfFrames / sr * 1e6;
+        const x = new Float32Array(d.numberOfFrames); d.copyTo(x, { planeIndex: 0, format: "f32-planar" }); d.close(); const y = down ? down(x) : x; if (y.length) block(pcm16(y));
+      }
+    })().catch(e => { console.error(e); if (reader === me) finish("mic_ended"); });
+  } else {
+    via = "context"; ctx = new AudioContext({ latencyHint: "playback" }); await ctx.audioWorklet.addModule("pcm.js"); const n = new AudioWorkletNode(ctx, "pcm"); ctx.createMediaStreamSource(stream).connect(n); n.connect(ctx.destination);
+    rate = ctx.sampleRate; n.port.onmessage = e => block(e.data); ctx.onstatechange = () => { if (ctx && ctx.state !== "running") ctx.resume().catch(() => { }); }; await ctx.resume();
+  }
 }
 let lastBlock = 0; setInterval(() => { if (live && performance.now() - lastBlock > 2000) finish("no_audio"); }, 500);      // the microphone stopped without telling us
-function micOff() { stream?.getTracks().forEach(t => t.stop()); ctx?.close(); stream = ctx = node = null; wake?.release?.().catch(() => { }); wake = null; }
+function micOff() { reader?.cancel().catch(() => { }); stream?.getTracks().forEach(t => t.stop()); ctx?.close(); stream = ctx = reader = null; wake?.release?.().catch(() => { }); wake = null; }
 function block(b) {
   lastBlock = performance.now();
   let m = 0, c = 0, e = 0; for (const v of b) { const a = Math.abs(v); if (a > m) m = a; if (a > 32700) c++; e += v * v; }
@@ -113,7 +140,7 @@ function flush() {                                            // one immutable p
   A.times.push([A.n, Date.now()]); const k = `${A.dir}/${String(A.chunks++).padStart(5, "0")}.pcm`;
   A.w = A.w.then(() => queue(k, o.buffer, "application/octet-stream")).then(keep).catch(e => { A.lost = (A.lost || 0) + 1; console.error(e); finish("full"); });
 }
-const keep = () => put("active", { task: A.task, att: A.att, dir: A.dir, rate: A.rate, chunks: A.chunks, n: A.n, taps: A.taps, t0: A.t0, t1: A.t1, why: A.why, lost: A.lost || 0, times: A.times, draft: A.draft, peak: A.peak, clip: A.clip, silent: A.silent, peeked: [...A.peeked], cur, settings: A.settings });
+const keep = () => put("active", { task: A.task, att: A.att, dir: A.dir, rate: A.rate, chunks: A.chunks, n: A.n, taps: A.taps, t0: A.t0, t1: A.t1, why: A.why, lost: A.lost || 0, times: A.times, holes: A.holes, via: A.via, hide: A.hide, draft: A.draft, peak: A.peak, clip: A.clip, silent: A.silent, peeked: [...A.peeked], cur, settings: A.settings });
 
 /* ---------- recording ---------- */
 let cur = 0; const ev = i => task.events.find(e => e.idx === i);
@@ -123,24 +150,25 @@ function draw() {
   $("now").textContent = `${a.surah.replace(/^\S+\s/, "")} ${ar(a.ayah)}`; $("where").textContent = `${ar(cur + 1)} من ${ar(task.ayat.length)}`;
   for (const x of box.querySelectorAll(".a")) { const i = +x.dataset.i, v = ev(i), on = i === cur || i === cur + 1 && v; x.classList.toggle("now", i === cur); mark(x, task.ayat[i], on && v?.qpc || []); }
   const x = box.querySelector(`[data-i="${cur}"]`), k = x.querySelector(".mark") || x; box.scrollTop = Math.min(x.offsetTop - 10, Math.max(x.offsetTop - 10, k.offsetTop - box.clientHeight / 2));
-  box.classList.toggle("off", !!A.hide); $("peek").textContent = A.hide ? "أظهر النص" : "أخفِ النص";
+  const off = A.hide && !A.peeked.has(cur); box.classList.toggle("off", !!off); $("peek").hidden = !A.hide; $("peek").disabled = !off;
   $("cur").hidden = !e; $("cur").className = c ? "card act" : "card soon"; if (e) $("cur").innerHTML = `<h2>${c ? "الآن" : "في الآية القادمة"}: ${T[e.type][0]}</h2>${T[e.type][1](e)}`;
   const skip = c?.type === "skip_ayah"; $("next").textContent = skip ? "تخطيتها، التالية" : cur === task.ayat.length - 1 ? "أنهيت آخر آية" : "أنهيت الآية";
-  $("did").hidden = !task.events.length; $("did").disabled = !c || skip || A.taps.some(t => t.type === "did" && t.event === c.id); $("undo").disabled = !cur; if (!A.hide) A.peeked.add(cur);
+  $("did").hidden = !task.events.length; $("did").disabled = !c || skip || A.taps.some(t => t.type === "did" && t.event === c.id); $("undo").disabled = !cur;
+  if (!A.hide) A.peeked.add(cur);
 }
 function next() { if (!live) return; tap(ev(cur)?.type === "skip_ayah" ? "ayah_skipped" : "ayah_end"); if (cur === task.ayat.length - 1) { $("next").disabled = true; setTimeout(() => finish("end"), 1500); } else { cur++; draw(); } }
 async function begin() {
   $("start").disabled = true; const no = m => { $("micMsg").innerHTML = `<span class="warn">${m}</span>`; };
   const free = await navigator.storage?.estimate?.().then(e => e.quota - e.usage).catch(() => null); if (free != null && free < 6e7) return no("مساحة الجهاز لا تكفي. أفرغ مساحة ثم أعد فتح الصفحة.");
-  const seen = lastBlock; await Promise.race([ctx.resume(), new Promise(r => setTimeout(r, 1500))]); for (let i = 0; i < 20 && lastBlock === seen; i++) await new Promise(r => setTimeout(r, 100));
+  const seen = lastBlock; if (ctx) await Promise.race([ctx.resume(), new Promise(r => setTimeout(r, 1500))]); for (let i = 0; i < 20 && lastBlock === seen; i++) await new Promise(r => setTimeout(r, 100));
   if (lastBlock === seen) { micOff(); return no("الميكروفون لا يعمل. أغلق أي تطبيق يستخدمه، ثم أعد فتح الصفحة."); }
   const t = stream.getAudioTracks()[0], att = new Date().toISOString().replace(/[-:]|\..*/g, "") + "-" + Math.random().toString(36).slice(2, 7);
-  A = { task: task.id, att, dir: `${task.id}/${att}`, rate: ctx.sampleRate, buf: [], bn: 0, n: 0, chunks: 0, taps: [], times: [], peak: 0, clip: 0, silent: 0, t0: Date.now(), peeked: new Set(), w: Promise.resolve(), settings: t.getSettings?.() || {} };
+  A = { task: task.id, att, dir: `${task.id}/${att}`, rate, via, holes: [], hide: $("memo").classList.contains("on"), buf: [], bn: 0, n: 0, chunks: 0, taps: [], times: [], peak: 0, clip: 0, silent: 0, t0: Date.now(), peeked: new Set(), w: Promise.resolve(), settings: t.getSettings?.() || {} };
   delete A.settings.deviceId; delete A.settings.groupId; cur = 0; const kept = await navigator.storage?.persist?.().catch(() => false);
   try { wake = await navigator.wakeLock.request("screen"); } catch { wake = null; }
-  try { await queue(`${A.dir}/start.json`, JSON.stringify({ v: VERSION, task: task.id, reader: task.reader, split: task.split, rate: A.rate, settings: A.settings, agent: navigator.userAgent, persisted: !!kept, wake: !!wake, t0: A.t0, consent: st.consent }), "application/json"); await keep(); }
+  try { await queue(`${A.dir}/start.json`, JSON.stringify({ v: VERSION, task: task.id, reader: task.reader, split: task.split, rate: A.rate, settings: A.settings, via, from_memory: A.hide, agent: navigator.userAgent, persisted: !!kept, wake: !!wake, t0: A.t0, consent: st.consent }), "application/json"); await keep(); }
   catch (e) { console.error(e); A = null; return no("لا أستطيع الحفظ في هذا الجهاز. أفرغ مساحة ثم أعد فتح الصفحة."); }
-  $("next").disabled = false; $("recMsg").textContent = wake ? "" : "اجعل قفل الشاشة التلقائي ٥ دقائق أو أكثر، حتى لا يتوقف التسجيل."; show("rec"); passage($("text"), task.ayat); draw(); lastBlock = performance.now(); live = true;
+  $("next").disabled = false; $("recMsg").textContent = wake ? "" : "اجعل قفل الشاشة التلقائي ٥ دقائق أو أكثر، حتى لا يتوقف التسجيل."; show("rec"); passage($("text"), task.ayat); draw(); lastBlock = performance.now(); drop = 0; A.t0 = Date.now(); live = true;
 }
 async function finish(why) {
   if (!live) return; live = false; A.why = why; A.t1 = Date.now(); tap("stop", { why }); flush(); micOff(); await A.w; await keep().catch(() => { }); review();
@@ -157,22 +185,30 @@ function review() {
   A.q = { seconds: +secs.toFixed(1), peak: +(A.peak / 32768).toFixed(3), clipped: +(A.clip / Math.max(1, A.n)).toFixed(6), silent: +(A.silent / Math.max(1, A.n)).toFixed(3), clock_gap: +gap.toFixed(1), lost: A.lost || 0, why };
   const bad = secs < 15 ? "التسجيل قصير جداً." : A.q.peak < .02 || A.q.silent > .9 ? "لا يُسمع صوت في هذا التسجيل." : A.q.lost || gap > 3 ? "ضاع جزء من الصوت." : A.q.clipped > .001 ? "الصوت عالٍ ومشوّه في أجزاء. أبعد الجهاز في المرة القادمة." : "";
   $("qual").textContent = (SAY[why] || "") + bad + (early() ? " توقفت قبل المنتصف، فسيُطلب منك تسجيل آخر." : "");
-  $("evs").innerHTML = reached.map(e => `<div class="ev" data-id="${e.id}"><b>${T[e.type][0]}</b>، ${esc(task.ayat[e.idx].surah)} (${ar(task.ayat[e.idx].ayah)})<br>${T[e.type][1](e)}<div class="row"><button data-r="done">نفّذتها كما هي</button><button data-r="not_done">نسيتها، قرأت صحيحاً</button><button data-r="different">فعلت شيئاً آخر</button></div><input hidden placeholder="ماذا قلت؟" aria-label="ماذا قلت؟" maxlength="200"></div>`).join("");
-  $("uA").innerHTML = task.ayat.slice(0, cur + 1).map((a, i) => `<option value="${i}">${esc(a.surah)} ${ar(a.ayah)}</option>`).join("");
+  $("sum").textContent = `مدته ${ar(Math.floor(secs / 60) + ":" + String(Math.floor(secs % 60)).padStart(2, "0"))}، ${ar(cur + 1)} من ${ar(task.ayat.length)} آية.`;
+  $("evBox").hidden = !reached.length; $("evs").innerHTML = reached.map((e, i) => `<div class="ev" data-id="${e.id}"><b>${ar(i + 1)}. ${T[e.type][0]}</b> <span class="muted">${esc(task.ayat[e.idx].surah)} ${ar(task.ayat[e.idx].ayah)}</span><br>${T[e.type][1](e)}<div class="row three"><button data-r="done">نعم</button><button data-r="not_done">لا، نسيتها</button><button data-r="different">فعلت غيرها</button></div><input hidden placeholder="ماذا قلت؟" aria-label="ماذا قلت؟" maxlength="200"></div>`).join("");
+  passage($("errText"), task.ayat.slice(0, cur + 1)); slip = A.draft?.slip ?? null; $("askH").textContent = reached.length ? "وغير ذلك، هل قرأت كل شيء صحيحاً؟" : "هل قرأت كل شيء صحيحاً؟";
   for (const d of document.querySelectorAll(".ev")) { const o = A.draft?.rv?.find(x => x.id == d.dataset.id); if (!o) continue; d.querySelector(`[data-r="${o.result}"]`)?.classList.add("on"); const t = d.querySelector("input"); t.value = o.text; t.hidden = o.result !== "different"; }
   $("save").disabled = $("discard").disabled = false; list(); check(); show("review");
 }
-const list = () => $("uList").innerHTML = un.map((u, i) => `<li>${esc(task.ayat[u.idx].surah)} (${ar(task.ayat[u.idx].ayah)})، ${esc(u.label)} <button data-i="${i}">حذف</button></li>`).join("");
+let slip = null, pickAt = null; const KINDS = { word: "كلمة", ayah: "آية كاملة", vowel: "حركة فقط", other: "شيء آخر" };   // slip: null = not answered, false = none, true = there was one
+function list() {
+  $("allOk").classList.toggle("on", slip === false); $("hasErr").classList.toggle("on", slip === true); $("errBox").hidden = slip !== true; $("kinds").hidden = pickAt == null;
+  for (const x of $("errText").querySelectorAll(".a")) x.className = "a" + (un.some(u => u.idx == x.dataset.i) ? " bad" : "") + (x.dataset.i == pickAt ? " pick" : "");
+  $("uList").innerHTML = un.map((u, i) => `<li>${esc(task.ayat[u.idx].surah)} ${ar(task.ayat[u.idx].ayah)}: ${KINDS[u.type]} <button data-i="${i}">حذف</button></li>`).join("");
+}
+$("allOk").onclick = () => { slip = false; un = []; pickAt = null; list(); check(); }; $("hasErr").onclick = () => { slip = true; list(); check(); };
+$("errText").onclick = e => { const x = e.target.closest(".a"); if (x) { pickAt = +x.dataset.i; list(); $("kinds").scrollIntoView({ block: "nearest" }); } };
+$("kinds").onclick = e => { const b = e.target.closest("[data-k]"); if (b) { un.push({ idx: pickAt, type: b.dataset.k }); pickAt = null; list(); check(); } };
 const answers = () => [...document.querySelectorAll(".ev")].map(d => ({ id: +d.dataset.id, result: d.querySelector(".on")?.dataset.r || null, text: d.querySelector("input").value.trim() }));
-const check = () => { A.draft = { rv: answers(), un }; keep().catch(() => { }); ready(); };      // answers survive a reload
-const ready = () => $("save").disabled = [...document.querySelectorAll(".ev")].some(d => { const b = d.querySelector(".on"); return !b || b.dataset.r === "different" && !d.querySelector("input").value.trim(); });
+const check = () => { A.draft = { rv: answers(), un, slip }; keep().catch(() => { }); ready(); };      // answers survive a reload
+const ready = () => $("save").disabled = slip === null || slip && !un.length || [...document.querySelectorAll(".ev")].some(d => { const b = d.querySelector(".on"); return !b || b.dataset.r === "different" && !d.querySelector("input").value.trim(); });
 $("evs").onclick = e => { const b = e.target.closest("button"); if (!b) return; for (const x of b.parentNode.children) x.classList.toggle("on", x === b); b.closest(".ev").querySelector("input").hidden = b.dataset.r !== "different"; check(); };
 $("evs").oninput = check;
-$("uAdd").onclick = () => { un.push({ idx: +$("uA").value, type: $("uT").value, label: $("uT").selectedOptions[0].text }); list(); check(); };
 $("uList").onclick = e => { const b = e.target.closest("button"); if (b) { un.splice(+b.dataset.i, 1); list(); check(); } };
 async function store(failed) {                                // failed = null, or the technical reason
   $("save").disabled = $("discard").disabled = true; failed ||= early() ? "cut_early" : null;
-  const end = JSON.stringify({ v: VERSION, failed, chunks: A.chunks, samples: A.n, rate: A.rate, quality: A.q, taps: A.taps, times: A.times, review: answers(), unplanned: un.map(({ idx, type }) => ({ idx, type })), text_shown: [...A.peeked], last_idx: cur });
+  const end = JSON.stringify({ v: VERSION, failed, chunks: A.chunks, samples: A.n, rate: A.rate, quality: A.q, taps: A.taps, times: A.times, holes: A.holes, via: A.via, from_memory: A.hide, review: answers(), unplanned: un.map(({ idx, type }) => ({ idx, type })), text_shown: [...A.peeked], last_idx: cur });
   const next = structuredClone(st); settle(next, task, failed ? "failed" : "done");
   try { await new Promise((ok, no) => { const t = db.transaction(["out", "kv"], "readwrite"); t.objectStore("out").put({ body: end, type: "application/json" }, `${A.dir}/end.json`); t.objectStore("kv").put(next, "st"); t.objectStore("kv").put(null, "active"); t.oncomplete = ok; t.onerror = t.onabort = () => no(t.error); }); }
   catch (e) { console.error(e); $("qual").textContent = "لا أستطيع الحفظ. أفرغ مساحة في الجهاز ثم اضغط حفظ مرة أخرى. لا تغلق الصفحة."; $("discard").disabled = false; return ready(); }
@@ -187,13 +223,14 @@ $("agree").onchange = e => $("agreeGo").disabled = !e.target.checked;
 $("agreeGo").onclick = async () => { st.consent = new Date().toISOString(); await save(); home(); };
 $("go").onclick = async () => {
   $("rTitle").innerHTML = KIND[task.kind][0]; $("rInfo").innerHTML = place(task); passage($("rText"), task.ayat); $("start").disabled = true; $("micMsg").textContent = "اقرأ أول آية بصوتك المعتاد.";
-  $("how").innerHTML = `<ul><li>ضع الجهاز أمامك على بعد شبر تقريباً، في مكان هادئ.</li><li>اقرأ من النص الذي أمامك، أو اضغط «أخفِ النص» لتقرأ من حفظك.</li><li>اضغط «أنهيت الآية» بعد كل آية.</li>${task.events.length ? "<li>تظهر التعليمة قبل آيتها، وتُلوَّن كلمتها في النص. عند تنفيذها اضغط «نفّذتها الآن».</li>" : "<li>إن أخطأت دون قصد فصحّح وواصل، وأخبرنا في النهاية.</li>"}<li>إذا بدأت سورة جديدة فاقرأ البسملة (إلا التوبة).</li><li>إذا مررت بآية سجدة فواصل القراءة، إلا إن ظهرت لك تعليمة.</li><li>لا تخرج من الصفحة حتى تنتهي.</li></ul>`;
+  $("how").innerHTML = `<h2>الأزرار أثناء القراءة</h2><dl><dt>أنهيت الآية</dt><dd>اضغطه بعد كل آية.</dd>${task.events.length ? "<dt>نفّذتها الآن</dt><dd>اضغطه لحظة تنفيذ التعليمة.</dd>" : ""}<dt>الآية السابقة</dt><dd>إن ضغطت «أنهيت الآية» بالخطأ.</dd><dt>إنهاء</dt><dd>إن أردت التوقف قبل آخر المقطع.</dd></dl><h2>تنبيهات</h2><ul><li>مكان هادئ، والجهاز على بعد شبر تقريباً.</li>${task.events.length ? "<li>تظهر التعليمة قبل آيتها، وكلمتها ملوّنة في النص.</li>" : "<li>إن أخطأت دون قصد فصحّح وواصل.</li>"}<li>اقرأ البسملة في أول السورة (إلا التوبة).</li><li>عند آية سجدة واصل، إلا إن ظهرت تعليمة.</li><li>لا تخرج من الصفحة حتى تنتهي.</li></ul>`;
   show("ready"); try { await mic(); } catch (e) { $("micMsg").innerHTML = `<span class="warn">لا أستطيع استخدام الميكروفون. اسمح به من إعدادات المتصفح ثم أعد فتح الصفحة. إن فتحت الرابط من داخل واتساب فافتحه في Chrome أو Safari.</span>`; }
 };
 $("back").onclick = () => { micOff(); home(); }; $("start").onclick = begin; $("next").onclick = next; $("again").onclick = home;
 $("did").onclick = () => { const e = ev(cur); if (live && e) { tap("did", { event: e.id }); draw(); } };
 $("undo").onclick = () => { if (live && cur) { tap("undo"); cur--; draw(); } };
-$("peek").onclick = () => { if (live) { A.hide = !A.hide; tap(A.hide ? "text_off" : "text_on"); draw(); } };
+$("peek").onclick = () => { if (live) { A.peeked.add(cur); tap("peek"); draw(); } };
+for (const i of ["look", "memo"]) $(i).onclick = () => { $("look").classList.toggle("on", i === "look"); $("memo").classList.toggle("on", i === "memo"); $("mode").textContent = i === "look" ? "النص أمامك طوال التسجيل." : "النص مخفي، ويظهر زر «أظهر الآية» إن نسيت."; };
 $("stop").onclick = () => { if (confirm("هل تريد إنهاء التسجيل الآن؟")) finish("user"); };
 $("save").onclick = () => store(null); $("discard").onclick = () => { $("why").hidden = !$("why").hidden; };
 $("why").onclick = e => { const b = e.target.closest("[data-w]"); if (b) { $("why").hidden = true; store(b.dataset.w); } };
