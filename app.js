@@ -81,9 +81,12 @@ function passage(box, ayat) {
     const e = span("a", a.text + a.end); e.dataset.i = i; box.append(e);
   });
 }
-function mark(e, a, words) {                                  // colours the words of an instruction without touching a character
-  e.replaceChildren(); let n = -1; const set = new Set(words);
-  for (const p of a.text.split(/(\s+)/)) { if (p && p.trim() && p !== "\u06de") n++; e.append(set.has(n) && p.trim() && p !== "\u06de" ? span("mark", p) : p); }
+/* In the passage: pale words are NOT read in this recording; an arrow stands where something is added or a pause is made.
+   Only the look changes, never a character (the arrow is drawn by the style sheet). */
+function mark(e, a, v) {
+  const N = toks(a).length, q0 = v?.qpc?.[0], t = v?.type, pale = !t ? [] : t === "skip_ayah" ? [0, N] : t === "mutashabih" ? [q0, N] : ["skip_word", "sub_word", "wrong_twice"].includes(t) ? [q0, v.qpc.at(-1) + 1] : [], here = ["extra_word", "fix", "pause6", "pause3"].includes(t) ? q0 : -1;
+  e.replaceChildren(); let n = -1;
+  for (const p of a.text.split(/(\s+)/)) { const w = p.trim() && p !== "\u06de"; if (w) n++; const c = !w ? "" : n >= pale[0] && n < pale[1] ? "pale" : n === here ? "here" : ""; e.append(c ? span(c, p) : p); }
   e.append(a.end);
 }
 
@@ -149,12 +152,12 @@ const tap = (type, x = {}) => { A.taps.push({ type, sample: A.n, t: Date.now(), 
 function draw() {
   const a = task.ayat[cur], c = ev(cur), n = ev(cur + 1), e = c || n, box = $("text");
   $("now").textContent = `${a.surah.replace(/^\S+\s/, "")} ${ar(a.ayah)}`; $("where").textContent = `${ar(cur + 1)} من ${ar(task.ayat.length)}`;
-  for (const x of box.querySelectorAll(".a")) { const i = +x.dataset.i, v = ev(i), on = i === cur || i === cur + 1 && v; x.classList.toggle("now", i === cur); mark(x, task.ayat[i], on && v?.qpc || []); }
-  const x = box.querySelector(`[data-i="${cur}"]`), k = x.querySelector(".mark") || x; box.scrollTop = Math.min(x.offsetTop - 10, Math.max(x.offsetTop - 10, k.offsetTop - box.clientHeight / 2));
+  for (const x of box.querySelectorAll(".a")) { const i = +x.dataset.i, v = ev(i), on = i === cur || i === cur + 1 && v; x.classList.toggle("now", i === cur); mark(x, task.ayat[i], on ? v : null); }
+  const x = box.querySelector(`[data-i="${cur}"]`), k = x.querySelector(".pale,.here") || x; box.scrollTop = Math.max(x.offsetTop - 26, k.offsetTop - box.clientHeight / 2);
   const off = A.hide && !A.peeked.has(cur); box.classList.toggle("off", !!off); $("peek").hidden = !A.hide; $("peek").disabled = !off;
   $("cur").hidden = !e; $("cur").className = c ? "card act" : "card soon"; if (e) $("cur").innerHTML = `<h2>${c ? "الآن" : "في الآية القادمة"}: ${T[e.type][0]}</h2>${T[e.type][1](e)}`;
   const skip = c?.type === "skip_ayah"; $("next").textContent = skip ? "تركتها، التالية" : cur === task.ayat.length - 1 ? "أنهيت آخر آية" : "أنهيت الآية";
-  $("did").hidden = !task.events.length; $("did").disabled = !c || skip || A.taps.some(t => t.type === "did" && t.event === c.id); $("undo").disabled = !cur;
+  $("undo").disabled = !cur;
   if (!A.hide) A.peeked.add(cur);
 }
 function next() { if (!live) return; tap(ev(cur)?.type === "skip_ayah" ? "ayah_skipped" : "ayah_end"); if (cur === task.ayat.length - 1) { $("next").disabled = true; setTimeout(() => finish("end"), 1500); } else { cur++; draw(); } }
@@ -224,11 +227,10 @@ $("agree").onchange = e => $("agreeGo").disabled = !e.target.checked;
 $("agreeGo").onclick = async () => { st.consent = new Date().toISOString(); await save(); home(); };
 $("go").onclick = async () => {
   $("rTitle").innerHTML = KIND[task.kind][0]; $("rInfo").innerHTML = place(task); passage($("rText"), task.ayat); $("start").disabled = true; $("micMsg").textContent = "اقرأ أول آية بصوتك المعتاد.";
-  $("how").innerHTML = `<h2>الأزرار أثناء القراءة</h2><dl><dt>أنهيت الآية</dt><dd>اضغطه بعد كل آية.</dd>${task.events.length ? "<dt>نفّذتها الآن</dt><dd>اضغطه بعد قراءة العبارة التي في الإطار.</dd>" : ""}<dt>الآية السابقة</dt><dd>إن ضغطت «أنهيت الآية» بالخطأ.</dd><dt>إنهاء</dt><dd>إن أردت التوقف قبل آخر المقطع.</dd></dl><h2>تنبيهات</h2><ul><li>مكان هادئ، والجهاز على بعد شبر تقريباً.</li>${task.events.length ? "<li>عندما يظهر إطار برتقالي، اقرأ العبارة التي فيه كما هي، ثم أكمل من النص.</li>" : "<li>إن أخطأت دون قصد فصحّح وواصل.</li>"}<li>اقرأ البسملة في أول السورة (إلا التوبة).</li><li>عند آية سجدة واصل، إلا إن ظهرت تعليمة.</li><li>لا تخرج من الصفحة حتى تنتهي.</li></ul>`;
+  $("how").innerHTML = `<h2>الأزرار أثناء القراءة</h2><dl><dt>أنهيت الآية</dt><dd>اضغطه بعد كل آية.</dd><dt>الآية السابقة</dt><dd>إن ضغطت «أنهيت الآية» بالخطأ.</dd><dt>إنهاء</dt><dd>إن أردت التوقف قبل آخر المقطع.</dd></dl><h2>تنبيهات</h2><ul><li>مكان هادئ، والجهاز على بعد شبر تقريباً.</li>${task.events.length ? "<li>عندما يظهر إطار برتقالي، اقرأ العبارة التي فيه كما هي، ثم أكمل من النص.</li><li>في النص: الكلمة <b>الباهتة</b> لا تُقرأ، والسهم <b class=say>▾</b> مكان الزيادة أو السكوت.</li>" : "<li>إن أخطأت دون قصد فصحّح وواصل.</li>"}<li>اقرأ البسملة في أول السورة (إلا التوبة).</li><li>عند آية سجدة واصل، إلا إن ظهرت تعليمة.</li><li>لا تخرج من الصفحة حتى تنتهي.</li></ul>`;
   show("ready"); try { await mic(); } catch (e) { $("micMsg").innerHTML = `<span class="warn">لا أستطيع استخدام الميكروفون. اسمح به من إعدادات المتصفح ثم أعد فتح الصفحة. إن فتحت الرابط من داخل واتساب فافتحه في Chrome أو Safari.</span>`; }
 };
 $("back").onclick = () => { micOff(); home(); }; $("start").onclick = begin; $("next").onclick = next; $("again").onclick = home;
-$("did").onclick = () => { const e = ev(cur); if (live && e) { tap("did", { event: e.id }); draw(); } };
 $("undo").onclick = () => { if (live && cur) { tap("undo"); cur--; draw(); } };
 $("peek").onclick = () => { if (live) { A.peeked.add(cur); tap("peek"); draw(); } };
 for (const i of ["look", "memo"]) $(i).onclick = () => { $("look").classList.toggle("on", i === "look"); $("memo").classList.toggle("on", i === "memo"); $("mode").textContent = i === "look" ? "النص أمامك طوال التسجيل." : "النص مخفي، ويظهر زر «أظهر الآية» إن نسيت."; };
