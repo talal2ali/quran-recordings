@@ -231,14 +231,15 @@ function settle(s, t, res) {                                   // a failed test 
 $("agree").onchange = e => $("agreeGo").disabled = !e.target.checked;
 $("agreeGo").onclick = async () => { st.consent = new Date().toISOString(); await save(); home(); };
 $("go").onclick = async () => {
-  $("rTitle").innerHTML = KIND[task.kind][0]; $("rInfo").innerHTML = place(task); passage($("rText"), task.ayat); $("start").disabled = true; $("micMsg").textContent = "اقرأ أول آية بصوتك المعتاد.";
+  $("rTitle").innerHTML = KIND[task.kind][0]; $("rInfo").innerHTML = place(task); passage($("rText"), task.ayat); $("pick").hidden = "memory" in task; if ("memory" in task) mode(task.memory ? "memo" : "look"); $("start").disabled = true; $("micMsg").textContent = "اقرأ أول آية بصوتك المعتاد.";
   $("how").innerHTML = `<h2>الأزرار أثناء القراءة</h2><dl><dt>أنهيت الآية</dt><dd>اضغطه بعد كل آية.</dd><dt>الآية السابقة</dt><dd>إن ضغطت «أنهيت الآية» بالخطأ.</dd><dt>إنهاء</dt><dd>إن أردت التوقف قبل آخر المقطع.</dd></dl><h2>تنبيهات</h2><ul><li>مكان هادئ، والجهاز على بعد شبر تقريباً.</li>${task.events.length ? "<li>الإطار البرتقالي يخص موضعاً واحداً من الآية. اقرأ الآية من أولها، وعند هذا الموضع اقرأ كما في الإطار، ثم أكمل الآية.</li><li>إن لم ترغب في قول عبارة فاقرأ الآية صحيحة، واختر في النهاية «لم أنفّذها».</li><li>في النص: الكلمة <b>الباهتة</b> لا تُقرأ، والسهم <b class=say>▾</b> مكان الزيادة أو السكوت.</li>" : "<li>إن أخطأت دون قصد فصحّح وواصل.</li>"}<li>اقرأ البسملة في أول السورة (إلا التوبة).</li><li>عند آية سجدة واصل، إلا إن ظهرت تعليمة.</li><li>لا تخرج من الصفحة حتى تنتهي.</li></ul>`;
   show("ready"); try { await mic(); } catch (e) { $("micMsg").innerHTML = `<span class="warn">لا أستطيع استخدام الميكروفون. اسمح به من إعدادات المتصفح ثم أعد فتح الصفحة. إن فتحت الرابط من داخل واتساب فافتحه في Chrome أو Safari.</span>`; }
 };
 $("back").onclick = () => { micOff(); home(); }; $("start").onclick = begin; $("next").onclick = next; $("again").onclick = home;
 $("undo").onclick = () => { if (live && cur) { tap("undo"); cur--; draw(); } };
 $("peek").onclick = () => { if (live) { A.peeked.add(cur); tap("peek"); draw(); } };
-for (const i of ["look", "memo"]) $(i).onclick = () => { $("look").classList.toggle("on", i === "look"); $("memo").classList.toggle("on", i === "memo"); $("mode").textContent = i === "look" ? "النص أمامك طوال التسجيل." : "النص مخفي، ويظهر زر «أظهر الآية» إن نسيت."; };
+const mode = i => { $("look").classList.toggle("on", i === "look"); $("memo").classList.toggle("on", i === "memo"); $("mode").textContent = i === "look" ? "النص أمامك طوال التسجيل." : "النص مخفي أثناء القراءة، لأن التطبيق لمن يراجع حفظه. إن نسيت فاضغط «أظهر الآية»."; };
+for (const i of ["look", "memo"]) $(i).onclick = () => mode(i);
 let sure = 0; $("stop").onclick = () => { if (Date.now() - sure < 4000) { sure = 0; return finish("user"); } sure = Date.now(); $("stop").textContent = "اضغط مرة ثانية للإنهاء"; setTimeout(() => $("stop").textContent = "إنهاء", 4000); };      // no pop-up: it would stop the recording
 $("save").onclick = () => store(null); $("discard").onclick = () => { $("why").hidden = !$("why").hidden; };
 $("why").onclick = e => { const b = e.target.closest("[data-w]"); if (b) { $("why").hidden = true; store(b.dataset.w); } };
