@@ -9,23 +9,25 @@ const q = s => `<span class="q">${esc(s)}</span>`, say = s => `<span class="q sa
 /* An instruction shows the phrase exactly as it should come out of the reader's mouth; the changed part is coloured. */
 const toks = a => a.text.split(/\s+/).filter(w => w && w !== "\u06de"), rest = (e, n = 2) => { const w = toks(task.ayat[e.idx]), k = e.qpc.at(-1) + 1; return w.slice(k, k + n).join(" "); };
 const tail = e => { const r = rest(e); return r ? q(r) + (rest(e, 3) !== r ? " …" : "") : "ثم الآية التالية"; }, head = e => e.before ? "… " + q(e.before) : "(أول الآية)", line = h => `<div class="line">${h}</div>`;
+/* The phrase is one place inside the ayah: the ayah itself is always read from its beginning. */
+const lead = e => `<span class="lead">${e.before ? "اقرأ الآية من أولها، وعندما تصل إلى هذا الموضع اقرأه هكذا:" : "ابدأ الآية هكذا:"}</span>`;
 const T = {
-  skip_word: ["اترك كلمة", e => `اقرأ: ${line(`${head(e)} ${tail(e)}`)}<span class="muted">تركت كلمة ${q(e.target)}</span>`],
-  sub_word: ["بدّل كلمة", e => `اقرأ: ${line(`${head(e)} ${say(e.say)} ${tail(e)}`)}<span class="muted">بدل ${q(e.target)}</span>`],
-  extra_word: ["زد كلمة", e => `اقرأ: ${line(`${head(e)} ${say(e.say)} ${q(e.target)} ${tail(e)}`)}<span class="muted">الكلمة الملوّنة زائدة</span>`],
-  fix: ["أخطئ ثم صحّح", e => `اقرأ: ${line(`${head(e)} ${say(e.say)} ${q(e.target)} ${tail(e)}`)}<span class="muted">الملوّنة خطأ، وبعدها الصحيحة مباشرة</span>`],
-  wrong_twice: ["أخطئ مرتين", e => `اقرأ: ${line(`${head(e)} ${say(e.say)} ${say(e.say)} ${tail(e)}`)}<span class="muted">الكلمة الخطأ مرتين، بدل ${q(e.target)}</span>`],
-  mutashabih: ["ادخل في آية متشابهة", e => `اقرأ: ${line(`${head(e)} ${say(e.say)}`)}<span class="muted">الملوّن من ${esc(e.to_name)}. لا تكمل الآية الأصلية، وانتقل إلى التي بعدها</span>`],
+  skip_word: ["اترك كلمة", e => `${lead(e)}${line(`${head(e)} ${tail(e)}`)}<span class="muted">تركت كلمة ${q(e.target)}</span>`],
+  sub_word: ["بدّل كلمة", e => `${lead(e)}${line(`${head(e)} ${say(e.say)} ${tail(e)}`)}<span class="muted">بدل ${q(e.target)}</span>`],
+  extra_word: ["زد كلمة", e => `${lead(e)}${line(`${head(e)} ${say(e.say)} ${q(e.target)} ${tail(e)}`)}<span class="muted">الكلمة الملوّنة زائدة</span>`],
+  fix: ["أخطئ ثم صحّح", e => `${lead(e)}${line(`${head(e)} ${say(e.say)} ${q(e.target)} ${tail(e)}`)}<span class="muted">الملوّنة خطأ، وبعدها الصحيحة مباشرة</span>`],
+  wrong_twice: ["أخطئ مرتين", e => `${lead(e)}${line(`${head(e)} ${say(e.say)} ${say(e.say)} ${tail(e)}`)}<span class="muted">الكلمة الخطأ مرتين، بدل ${q(e.target)}</span>`],
+  mutashabih: ["ادخل في آية متشابهة", e => `${lead(e)}${line(`${head(e)} ${say(e.say)}`)}<span class="muted">الملوّن من ${esc(e.to_name)}. لا تكمل الآية الأصلية، وانتقل إلى التي بعدها</span>`],
   skip_ayah: ["اترك هذه الآية كلها", () => "لا تقرأها، واضغط «تركتها، التالية»"],
-  pause6: ["اسكت ٦ ثوانٍ", e => line(`${head(e)} <b class="say">⏸ ٦ ثوانٍ</b> ${q(e.target)} ${tail(e)}`)],
-  pause3: ["اسكت ٣ ثوانٍ", e => line(`${head(e)} <b class="say">⏸ ٣ ثوانٍ</b> ${q(e.target)} ${tail(e)}`)],
+  pause6: ["اسكت ٦ ثوانٍ", e => lead(e) + line(`${head(e)} <b class="say">⏸ ٦ ثوانٍ</b> ${q(e.target)} ${tail(e)}`)],
+  pause3: ["اسكت ٣ ثوانٍ", e => lead(e) + line(`${head(e)} <b class="say">⏸ ٣ ثوانٍ</b> ${q(e.target)} ${tail(e)}`)],
   sajda_pause: ["آية سجدة", () => "اقرأها، ثم اسكت ١٠ ثوانٍ أو اسجد، ثم أكمل"],
 };
-const KIND = { correct: ["قراءة صحيحة", "اقرأ قراءة عادية، بلا أي خطأ مقصود."], errors: ["أخطاء متعمّدة", "تظهر لك أحياناً عبارة فيها خطأ مقصود، فاقرأها كما هي مكتوبة، ثم أكمل."], session: ["تلاوة متصلة", "تلاوة عادية فيها تعليمات قليلة."] };
+const KIND = { correct: ["قراءة صحيحة", "اقرأ قراءة عادية، بلا أي خطأ مقصود."], errors: ["أخطاء متعمّدة", "تقرأ المقطع كاملاً، وفي مواضع منه يظهر لك خطأ مقصود لتقوله كما هو مكتوب."], session: ["تلاوة متصلة", "تلاوة عادية فيها تعليمات قليلة."] };
 
 /* ---------- storage on the phone ---------- */
 let db;
-const open = () => new Promise((ok, no) => { const r = indexedDB.open("rec", 1); r.onupgradeneeded = () => { for (const n of ["kv", "out", "bad"]) r.result.createObjectStore(n); }; r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+const open = name => new Promise((ok, no) => { const r = indexedDB.open(name, 1); r.onupgradeneeded = () => { for (const n of ["kv", "out", "bad"]) r.result.createObjectStore(n); }; r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
 const tx = (s, m, f) => new Promise((ok, no) => { const t = db.transaction(s, m), r = f(t.objectStore(s)); t.oncomplete = () => ok(r.result); t.onerror = t.onabort = () => no(t.error); });
 const get = k => tx("kv", "readonly", s => s.get(k)), put = (k, v) => tx("kv", "readwrite", s => s.put(v, k));
 const outKeys = () => tx("out", "readonly", s => s.getAllKeys());
@@ -61,7 +63,7 @@ let tasks, st, task, A;                                        // st: {consent, 
 const show = id => { for (const s of document.querySelectorAll("section")) s.hidden = s.id !== id; scrollTo(0, 0); };
 const fail = h => { $("msg").innerHTML = `<h1>تعذّر فتح الصفحة</h1><p>${h}</p>`; show("msg"); };
 const save = () => put("st", st);
-const todo = () => tasks.filter(t => !st.done[t.id] && (!t.spare || st.spare));
+const todo = () => tasks.filter(t => !st.done[t.id] && (!t.spare || st.spares?.[t.id]));
 async function home() {
   const n = todo(), a = tasks.filter(t => !t.spare).length, d = a - tasks.filter(t => !t.spare && !st.done[t.id]).length; task = n[0];
   $("progress").innerHTML = `<b>${ar(d)}</b> من ${ar(a)} ${a > 10 ? "تسجيلاً" : "تسجيلات"}<div class="bar"><i id="pb"></i></div>`; $("pb").style.width = 100 * d / a + "%";
@@ -187,10 +189,11 @@ function review() {
   const why = A.why;
   const reached = task.events.filter(e => e.idx <= cur), secs = A.n / A.rate, gap = A.t1 ? (A.t1 - A.t0) / 1000 - secs : 0; un = A.draft?.un || [];
   A.q = { seconds: +secs.toFixed(1), peak: +(A.peak / 32768).toFixed(3), clipped: +(A.clip / Math.max(1, A.n)).toFixed(6), silent: +(A.silent / Math.max(1, A.n)).toFixed(3), clock_gap: +gap.toFixed(1), lost: A.lost || 0, why };
+  A.tech = secs < 15 ? "too_short" : A.q.peak < .02 || A.q.silent > .9 ? "no_sound" : A.q.lost || gap > 3 ? "sound_lost" : null;      // decided here, not by the reader
   const bad = secs < 15 ? "التسجيل قصير جداً." : A.q.peak < .02 || A.q.silent > .9 ? "لا يُسمع صوت في هذا التسجيل." : A.q.lost || gap > 3 ? "ضاع جزء من الصوت." : A.q.clipped > .001 ? "الصوت عالٍ ومشوّه في أجزاء. أبعد الجهاز في المرة القادمة." : "";
-  $("qual").textContent = (SAY[why] || "") + bad + (early() ? " توقفت قبل المنتصف، فسيُطلب منك تسجيل آخر." : "");
+  $("qual").textContent = (SAY[why] || "") + bad + (early() ? " توقفت قبل المنتصف، فسيُطلب منك تسجيل آخر." : A.tech ? " سيُطلب منك تسجيل آخر." : "");
   $("sum").textContent = `مدته ${ar(Math.floor(secs / 60) + ":" + String(Math.floor(secs % 60)).padStart(2, "0"))}، ${ar(cur + 1)} من ${ar(task.ayat.length)} آية.`;
-  $("evBox").hidden = !reached.length; $("evs").innerHTML = reached.map((e, i) => `<div class="ev" data-id="${e.id}"><b>${ar(i + 1)}. ${T[e.type][0]}</b> <span class="muted">${esc(task.ayat[e.idx].surah)} ${ar(task.ayat[e.idx].ayah)}</span><br>${T[e.type][1](e)}<div class="row three"><button data-r="done">نعم</button><button data-r="not_done">لا، نسيتها</button><button data-r="different">فعلت غيرها</button></div><input hidden placeholder="ماذا قلت؟" aria-label="ماذا قلت؟" maxlength="200"></div>`).join("");
+  $("evBox").hidden = !reached.length; $("evs").innerHTML = reached.map((e, i) => `<div class="ev" data-id="${e.id}"><b>${ar(i + 1)}. ${T[e.type][0]}</b> <span class="muted">${esc(task.ayat[e.idx].surah)} ${ar(task.ayat[e.idx].ayah)}</span><br>${T[e.type][1](e)}<div class="row three"><button data-r="done">نعم</button><button data-r="not_done">لم أنفّذها</button><button data-r="different">فعلت غيرها</button></div><input hidden placeholder="ماذا قلت؟" aria-label="ماذا قلت؟" maxlength="200"></div>`).join("");
   passage($("errText"), task.ayat.slice(0, cur + 1)); slip = A.draft?.slip ?? null; $("askH").textContent = reached.length ? "وغير ذلك، هل قرأت كل شيء صحيحاً؟" : "هل قرأت كل شيء صحيحاً؟";
   for (const d of document.querySelectorAll(".ev")) { const o = A.draft?.rv?.find(x => x.id == d.dataset.id); if (!o) continue; d.querySelector(`[data-r="${o.result}"]`)?.classList.add("on"); const t = d.querySelector("input"); t.value = o.text; t.hidden = o.result !== "different"; }
   $("save").disabled = $("discard").disabled = false; list(); check(); show("review");
@@ -211,15 +214,17 @@ $("evs").onclick = e => { const b = e.target.closest("button"); if (!b) return; 
 $("evs").oninput = check;
 $("uList").onclick = e => { const b = e.target.closest("button"); if (b) { un.splice(+b.dataset.i, 1); list(); check(); } };
 async function store(failed) {                                // failed = null, or the technical reason
-  $("save").disabled = $("discard").disabled = true; failed ||= early() ? "cut_early" : null;
+  $("save").disabled = $("discard").disabled = true; failed ||= early() ? "cut_early" : A.tech;
   const end = JSON.stringify({ v: VERSION, failed, chunks: A.chunks, samples: A.n, rate: A.rate, quality: A.q, taps: A.taps, times: A.times, holes: A.holes, via: A.via, from_memory: A.hide, review: answers(), unplanned: un.map(({ idx, type }) => ({ idx, type })), text_shown: [...A.peeked], last_idx: cur });
   const next = structuredClone(st); settle(next, task, failed ? "failed" : "done");
   try { await new Promise((ok, no) => { const t = db.transaction(["out", "kv"], "readwrite"); t.objectStore("out").put({ body: end, type: "application/json" }, `${A.dir}/end.json`); t.objectStore("kv").put(next, "st"); t.objectStore("kv").put(null, "active"); t.oncomplete = ok; t.onerror = t.onabort = () => no(t.error); }); }
   catch (e) { console.error(e); $("qual").textContent = "لا أستطيع الحفظ. أفرغ مساحة في الجهاز ثم اضغط حفظ مرة أخرى. لا تغلق الصفحة."; $("discard").disabled = false; return ready(); }
   st = next; A = null; failing = 0; upload(); await left(); show("done");
 }
-function settle(s, t, res) {                                   // a failed test session is replaced by the spare one, everything else is offered again
-  if (res === "done") s.done[t.id] = "done"; else if (t.split === "test" && t.kind === "session" && !t.spare && tasks.some(x => x.spare && !s.done[x.id])) { s.done[t.id] = "failed"; s.spare = true; }
+function settle(s, t, res) {                                   // a failed test recording is replaced once by the spare one of its kind; everything else is offered again
+  if (res === "done") { s.done[t.id] = "done"; if (t.spare) (s.spares ||= {})[t.id] ||= true; return; }
+  const x = t.split === "test" && !t.spare && tasks.find(x => x.spare && x.kind === t.kind && !s.done[x.id] && !s.spares?.[x.id]);
+  if (x) { s.done[t.id] = "failed"; (s.spares ||= {})[x.id] = t.id; } else delete s.done[t.id];
 }
 
 /* ---------- buttons ---------- */
@@ -227,7 +232,7 @@ $("agree").onchange = e => $("agreeGo").disabled = !e.target.checked;
 $("agreeGo").onclick = async () => { st.consent = new Date().toISOString(); await save(); home(); };
 $("go").onclick = async () => {
   $("rTitle").innerHTML = KIND[task.kind][0]; $("rInfo").innerHTML = place(task); passage($("rText"), task.ayat); $("start").disabled = true; $("micMsg").textContent = "اقرأ أول آية بصوتك المعتاد.";
-  $("how").innerHTML = `<h2>الأزرار أثناء القراءة</h2><dl><dt>أنهيت الآية</dt><dd>اضغطه بعد كل آية.</dd><dt>الآية السابقة</dt><dd>إن ضغطت «أنهيت الآية» بالخطأ.</dd><dt>إنهاء</dt><dd>إن أردت التوقف قبل آخر المقطع.</dd></dl><h2>تنبيهات</h2><ul><li>مكان هادئ، والجهاز على بعد شبر تقريباً.</li>${task.events.length ? "<li>عندما يظهر إطار برتقالي، اقرأ العبارة التي فيه كما هي، ثم أكمل من النص.</li><li>في النص: الكلمة <b>الباهتة</b> لا تُقرأ، والسهم <b class=say>▾</b> مكان الزيادة أو السكوت.</li>" : "<li>إن أخطأت دون قصد فصحّح وواصل.</li>"}<li>اقرأ البسملة في أول السورة (إلا التوبة).</li><li>عند آية سجدة واصل، إلا إن ظهرت تعليمة.</li><li>لا تخرج من الصفحة حتى تنتهي.</li></ul>`;
+  $("how").innerHTML = `<h2>الأزرار أثناء القراءة</h2><dl><dt>أنهيت الآية</dt><dd>اضغطه بعد كل آية.</dd><dt>الآية السابقة</dt><dd>إن ضغطت «أنهيت الآية» بالخطأ.</dd><dt>إنهاء</dt><dd>إن أردت التوقف قبل آخر المقطع.</dd></dl><h2>تنبيهات</h2><ul><li>مكان هادئ، والجهاز على بعد شبر تقريباً.</li>${task.events.length ? "<li>الإطار البرتقالي يخص موضعاً واحداً من الآية. اقرأ الآية من أولها، وعند هذا الموضع اقرأ كما في الإطار، ثم أكمل الآية.</li><li>إن لم ترغب في قول عبارة فاقرأ الآية صحيحة، واختر في النهاية «لم أنفّذها».</li><li>في النص: الكلمة <b>الباهتة</b> لا تُقرأ، والسهم <b class=say>▾</b> مكان الزيادة أو السكوت.</li>" : "<li>إن أخطأت دون قصد فصحّح وواصل.</li>"}<li>اقرأ البسملة في أول السورة (إلا التوبة).</li><li>عند آية سجدة واصل، إلا إن ظهرت تعليمة.</li><li>لا تخرج من الصفحة حتى تنتهي.</li></ul>`;
   show("ready"); try { await mic(); } catch (e) { $("micMsg").innerHTML = `<span class="warn">لا أستطيع استخدام الميكروفون. اسمح به من إعدادات المتصفح ثم أعد فتح الصفحة. إن فتحت الرابط من داخل واتساب فافتحه في Chrome أو Safari.</span>`; }
 };
 $("back").onclick = () => { micOff(); home(); }; $("start").onclick = begin; $("next").onclick = next; $("again").onclick = home;
@@ -245,12 +250,13 @@ addEventListener("beforeunload", e => { if (live || !$("review").hidden || !$("d
   if (!navigator.mediaDevices || !window.AudioWorkletNode || !window.indexedDB) return fail("هذا المتصفح لا يدعم التسجيل. افتح الرابط في Chrome أو Safari بإصدار حديث.");
   try {
     const h = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token)))].map(b => b.toString(16).padStart(2, "0")).join("").slice(0, 24);
-    const r = await fetch(`tasks/${h}.json`, { cache: "no-cache" }); if (r.status === 404) return fail("هذا الرابط غير معروف. اطلب رابطاً جديداً ممن أرسله لك."); if (!r.ok) throw 0; tasks = await r.json(); db = await open();
+    const r = await fetch(`tasks/${h}.json`, { cache: "no-cache" }); if (r.status === 404) return fail("هذا الرابط غير معروف. اطلب رابطاً جديداً ممن أرسله لك."); if (!r.ok) throw 0; tasks = await r.json(); db = await open(tasks[0].pilot ? "rec" : "rec-" + h.slice(0, 12));
   } catch { return fail("تأكد من اتصال الإنترنت ثم أعد فتح الصفحة. إن كنت في وضع التصفح الخاص فافتح الرابط في نافذة عادية."); }
   if (navigator.locks && !await new Promise(ok => navigator.locks.request("rec", { ifAvailable: true }, l => { ok(!!l); return l && new Promise(() => { }); }))) return fail("هذه الصفحة مفتوحة في نافذة أخرى. أغلق إحداهما ثم أعد التحميل.");
   st = await get("st") || { done: {} };
   for (const k of await tx("bad", "readonly", s => s.getAllKeys())) { const o = await tx("bad", "readonly", s => s.get(k)); if (o.status !== 409) { await tx("out", "readwrite", s => s.put(o, k)); await tx("bad", "readwrite", s => s.delete(k)); } }
-  try { const r = await send(`/state/${token}`, "{}", "application/json", 4000); if (r.ok) { for (const [id, res] of Object.entries((await r.json()).tasks)) { const t = tasks.find(x => x.id === id); if (t && !st.done[id]) settle(st, t, res); } await save(); } } catch { }   // what the receiving computer already has (another phone, or this one after a clean-up)
+  const wait = await outKeys();                                // "failed" there beats "done" here (the sound was rejected on the computer), unless a recording is still on its way
+  try { const r = await send(`/state/${token}`, "{}", "application/json", 4000); if (r.ok) { for (const [id, res] of Object.entries((await r.json()).tasks).sort((x, y) => (x[1] === "done") - (y[1] === "done") || (x[0] < y[0] ? -1 : 1)))      /* failed first: it opens the spare task */ { const t = tasks.find(x => x.id === id); if (t && (!st.done[id] || st.done[id] === "done" && res === "failed" && !wait.some(k => k.startsWith(id + "/")))) settle(st, t, res); } await save(); } } catch { }   // what the receiving computer already has (another phone, or this one after a clean-up)
   const a = await get("active"), pick = a && tasks.find(t => t.id === a.task);
   if (pick) { task = pick; cur = a.cur; A = { ...a, why: a.why || "reload", peeked: new Set(a.peeked) }; return review(); }           // recording interrupted by a closed page
   if (!st.consent) return show("consent"); home();
