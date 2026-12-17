@@ -68,7 +68,7 @@ async function home() {
   const n = todo(), a = tasks.filter(t => !t.spare).length, d = a - tasks.filter(t => !t.spare && !st.done[t.id]).length; task = n[0];
   $("progress").innerHTML = `<b>${ar(d)}</b> من ${ar(a)} ${a > 10 ? "تسجيلاً" : "تسجيلات"}<div class="bar"><i id="pb"></i></div>`; $("pb").style.width = 100 * d / a + "%";
   if (!task) { $("task").innerHTML = "<h2>أكملت كل التسجيلات. جزاك الله خيراً</h2>"; $("go").hidden = true; }
-  else $("task").innerHTML = `<p class="muted">التسجيل التالي</p><h2>${KIND[task.kind][0]}</h2><p>${KIND[task.kind][1]}</p><p>${place(task)}. ${(m => m < 2 ? "نحو دقيقة" : m === 2 ? "نحو دقيقتين" : `نحو ${ar(m)} دقائق`)(Math.round(task.words / 85))}.</p>`;
+  else $("task").innerHTML = `<p class="muted">التسجيل التالي</p><h2>${KIND[task.kind][0]}</h2><p>${KIND[task.kind][1]}</p><p>${place(task)}. ${(m => m < 2 ? "نحو دقيقة" : m === 2 ? "نحو دقيقتين" : `نحو ${ar(m)} دقائق`)(Math.round(task.words / 45))}.</p>`;
   $("hBox").hidden = !task; if (task) passage($("hText"), task.ayat);
   show("home"); left(); upload();
 }
